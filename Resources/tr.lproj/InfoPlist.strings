@@ -1,0 +1,8 @@
+/* MacBridge: Turkish texts of the macOS permission prompts (Info.plist). */
+
+"NSCalendarsFullAccessUsageDescription" = "MacBridge, Claude'un bu Mac'teki takvim etkinliklerinizi okumasını ve eklemesini sağlar. Hiçbir şey Mac'ten dışarı çıkmaz.";
+"NSCalendarsUsageDescription" = "MacBridge, Claude'un bu Mac'teki takvim etkinliklerinizi okumasını ve eklemesini sağlar. Hiçbir şey Mac'ten dışarı çıkmaz.";
+"NSRemindersFullAccessUsageDescription" = "MacBridge, Claude'un bu Mac'teki anımsatıcılarınızı okumasını ve eklemesini sağlar. Hiçbir şey Mac'ten dışarı çıkmaz.";
+"NSRemindersUsageDescription" = "MacBridge, Claude'un bu Mac'teki anımsatıcılarınızı okumasını ve eklemesini sağlar. Hiçbir şey Mac'ten dışarı çıkmaz.";
+"NSAppleEventsUsageDescription" = "MacBridge, istediğiniz notları eklemek, mesajları ve e-postaları göndermek için Notlar, Mesajlar ve Mail'i kontrol eder. Bunların dışında hiçbir şey Mac'ten dışarı çıkmaz.";
+"NSContactsUsageDescription" = "MacBridge, Claude'un kişilerinizi bulmasını ve eklemesini, mesajlarda, e-postalarda ve aramalarda numaralar yerine adları göstermesini sağlar. Hiçbir şey Mac'ten dışarı çıkmaz.";
