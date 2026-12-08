@@ -1,6 +1,6 @@
 import Foundation
 
-/// Apple Notes through JavaScript for Automation, run inside this process (so the Automation permission is MacBridge's).
+/// Apple Notes through JavaScript for Automation, run by a child osascript (the Automation permission stays MacBridge's).
 /// Note properties are read in bulk (one Apple Event per property per folder), which keeps it fast for large libraries.
 enum NotesTools {
     static let tools: [Tool] = [

@@ -4,44 +4,44 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>MacBridge</string>
+	<key>CFBundleExecutable</key>
+	<string>mac-bridge</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.mac-bridge</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
 		<string>tr</string>
 	</array>
-	<key>CFBundleIdentifier</key>
-	<string>local.mac-bridge</string>
 	<key>CFBundleName</key>
 	<string>MacBridge</string>
-	<key>CFBundleDisplayName</key>
-	<string>MacBridge</string>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
-	<key>CFBundleExecutable</key>
-	<string>mac-bridge</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>1.0.1</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>14.0</string>
+	<string>2</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>MacBridge controls Notes, Messages and Mail so Claude can add notes, send messages and e-mails you ask for. Nothing else leaves the Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>MacBridge lets Claude read and add your calendar events on this Mac. Nothing leaves the Mac.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>MacBridge lets Claude read and add your calendar events on this Mac. Nothing leaves the Mac.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>MacBridge lets Claude look up and add your contacts, and show names instead of numbers in messages, e-mails and calls. Nothing leaves the Mac.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>MacBridge lets Claude read and add your reminders on this Mac. Nothing leaves the Mac.</string>
 	<key>NSRemindersUsageDescription</key>
 	<string>MacBridge lets Claude read and add your reminders on this Mac. Nothing leaves the Mac.</string>
-	<key>NSAppleEventsUsageDescription</key>
-	<string>MacBridge controls Notes, Messages and Mail so Claude can add notes, send messages and e-mails you ask for. Nothing else leaves the Mac.</string>
-	<key>NSContactsUsageDescription</key>
-	<string>MacBridge lets Claude look up and add your contacts, and show names instead of numbers in messages, e-mails and calls. Nothing leaves the Mac.</string>
 </dict>
 </plist>

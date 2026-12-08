@@ -138,7 +138,7 @@ The same binary is the window and the server: it is the MCP server when its stan
 ## How it works
 
 - **Calendar and Reminders:** EventKit. EventKit expands repeating events itself; it accepts ranges of at most 4 years, so longer ranges are split into one-year pieces.
-- **Notes:** JXA (JavaScript for Automation), run in process with OSAKit. Properties are read per folder in bulk (one Apple Event per property), so searches take about 0.3 s. Reading `NoteStore.sqlite` directly would be faster, but note bodies are compressed, undocumented protobuf and it needs Full Disk Access, so the official scripting interface is used.
+- **Notes:** JXA (JavaScript for Automation), run in a child `osascript` process (running it inside the server would make macOS treat Claude's background server as the open MacBridge app, and the window would no longer open). Properties are read per folder in bulk (one Apple Event per property), so searches take about 0.3 s. Reading `NoteStore.sqlite` directly would be faster, but note bodies are compressed, undocumented protobuf and it needs Full Disk Access, so the official scripting interface is used.
 - **Journal:** read from its local database (see below).
 - **Contacts:** the Contacts framework. Numbers and addresses in Messages, Mail and call history are turned into names from here; numbers match on their last 10 digits, so `+90 532…` and `0532…` are the same person.
 - **Messages:** read from `~/Library/Messages/chat.db`. On recent macOS the text is often only in the archived `attributedBody` field, which is read straight from its bytes without unarchiving, so damaged data cannot crash the server. Tapbacks and group events are left out. Sending uses Messages' AppleScript `send`.

@@ -20,7 +20,7 @@ cp -R Resources/*.lproj "$APP/Contents/Resources/"
 compile() { # $1 = architecture, $2 = output
   swiftc -O -swift-version 5 \
     -target "$1-apple-macos14.0" \
-    -framework EventKit -framework OSAKit -lsqlite3 \
+    -framework EventKit -lsqlite3 \
     Sources/*.swift -o "$2"
 }
 

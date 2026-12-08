@@ -1,25 +1,23 @@
 import Foundation
-import OSAKit
 
-/// Runs JavaScript for Automation inside this process, so the Automation permission belongs to MacBridge.
-/// The body gets the tool arguments as `A` and returns a value, which comes back as parsed JSON.
+/// Runs JavaScript for Automation and AppleScript in a child `osascript` process.
+///
+/// Not in this process: running OSA scripts in process makes macOS register the server as the MacBridge app
+/// (LaunchServices check-in), and then double-clicking MacBridge.app only tries to bring that window-less server
+/// forward ("MacBridge is no longer open", error -600) instead of opening the window.
+/// The child inherits this process's responsibility, so the Automation permission is still MacBridge's.
 enum JXA {
+    /// The body gets the tool arguments as `A` and returns a value, which comes back as parsed JSON.
     static func run(_ body: String, _ args: JSON, app: String) throws -> Any {
         let argData = try JSONSerialization.data(withJSONObject: args, options: [.withoutEscapingSlashes])
         let wrapped = "JSON.stringify((() => {\nconst A = \(String(decoding: argData, as: UTF8.self));\n\(body)\n})());\n"
-        guard let lang = OSALanguage(forName: "JavaScript") else { throw BridgeError("JavaScript for Automation is not available on this Mac.") }
-        let script = OSAScript(source: wrapped, language: lang)
-        var errInfo: NSDictionary?
-        let result = script.executeAndReturnError(&errInfo)
-        if let errInfo { throw error(errInfo, app: app) }
-        guard let text = result?.stringValue, let data = text.data(using: .utf8) else { return NSNull() }
+        let text = try OSA.run(wrapped, language: "JavaScript", app: app)
+        guard let text, !text.isEmpty, text != "undefined", let data = text.data(using: .utf8) else { return NSNull() }
         return try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
     }
 
-    static func error(_ info: NSDictionary, app: String) -> BridgeError {
-        let num = (info[OSAScriptErrorNumberKey] as? NSNumber)?.intValue ?? 0
-        var msg = (info[OSAScriptErrorMessageKey] as? String) ?? (info[OSAScriptErrorBriefMessageKey] as? String) ?? "Unknown error"
-        msg = msg.replacingOccurrences(of: "Error: Error: ", with: "").replacingOccurrences(of: "Error: ", with: "")
+    static func error(number num: Int, message: String, app: String) -> BridgeError {
+        let msg = message.replacingOccurrences(of: "Error: Error: ", with: "").replacingOccurrences(of: "Error: ", with: "")
         let hint = "System Settings → Privacy & Security → Automation (Gizlilik ve Güvenlik → Otomasyon): under MacBridge, turn on \"\(app)\"."
         switch num {
         case -1743: return BridgeError("MacBridge is not allowed to control \(app). \(hint)")
@@ -32,13 +30,31 @@ enum JXA {
 }
 
 enum OSA {
-    /// Runs AppleScript inside this process and returns the result as text.
+    /// Runs AppleScript and returns the result as text.
     @discardableResult
     static func appleScript(_ source: String, app: String) throws -> String? {
-        let script = OSAScript(source: source, language: OSALanguage(forName: "AppleScript"))
-        var errInfo: NSDictionary?
-        let result = script.executeAndReturnError(&errInfo)
-        if let errInfo { throw JXA.error(errInfo, app: app) }
-        return result?.stringValue
+        try run(source, language: "AppleScript", app: app)
+    }
+
+    /// Runs a script with /usr/bin/osascript (the script goes in on standard input, never on the command line)
+    /// and returns what it printed, or throws a readable error.
+    static func run(_ source: String, language: String, app: String, timeout: TimeInterval = 180) throws -> String? {
+        let (code, out, err) = try runProcess("/usr/bin/osascript", ["-l", language, "-"], input: Data(source.utf8), timeout: timeout)
+        guard code == 0 else {
+            // e.g. "-:120:180: execution error: Error: Error: No Notes folder called "x". (-2700)"
+            var message = err.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let r = message.range(of: "execution error: ") { message = String(message[r.upperBound...]) }
+            else if let r = message.range(of: "error: ") { message = String(message[r.upperBound...]) }
+            var number = 0
+            if let open = message.range(of: " (-", options: .backwards), message.hasSuffix(")"),
+               let n = Int(message[message.index(open.lowerBound, offsetBy: 2)..<message.index(before: message.endIndex)]) {
+                number = n
+                message = String(message[..<open.lowerBound])
+            }
+            throw JXA.error(number: number, message: message.isEmpty ? "osascript failed (exit \(code))" : message, app: app)
+        }
+        var text = out
+        if text.hasSuffix("\n") { text.removeLast() }
+        return text
     }
 }
