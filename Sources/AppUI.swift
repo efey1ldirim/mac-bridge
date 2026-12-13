@@ -64,6 +64,15 @@ final class BridgeModel: ObservableObject {
 
     private static let welcomeSeenKey = "welcomeSeen"
 
+    // Remote access (RemoteUI.swift)
+    @Published var remote = RemoteConfig.current()
+    /// What the background remote server last reported; nil while it is starting.
+    @Published var remoteState: RemoteState? = RemoteState.read()
+    @Published var remoteBusy = false
+    @Published var remoteError: String?
+    @Published var remoteTunnelInstalled: [RemoteConfig.Tunnel: Bool] = [:]
+    var remoteTimer: Timer?
+
     /// Whether Claude (either client) has MacBridge; nil until both statuses are known.
     var claudeConnected: Bool? {
         guard clients.count == ClaudeClients.Client.allCases.count else { return nil }
@@ -73,7 +82,10 @@ final class BridgeModel: ObservableObject {
     /// Whether either Claude client is installed on this Mac.
     var claudeInstalled: Bool { clients.values.contains { $0 != .unavailable } }
 
-    init() { refresh() }
+    init() {
+        refresh()
+        startRemotePolling()
+    }
 
     func finishWelcome() {
         UserDefaults.standard.set(true, forKey: BridgeModel.welcomeSeenKey)
@@ -82,6 +94,7 @@ final class BridgeModel: ObservableObject {
 
     func refresh() {
         config = AccessConfig.current()
+        pollRemote()
         DispatchQueue.global(qos: .userInitiated).async {
             var perms: [BridgeApp: Permissions.State] = [:]
             for app in BridgeApp.allCases { perms[app] = Permissions.state(for: app) }
@@ -207,7 +220,7 @@ struct ContentView: View {
                     .disabled(claudeMissing)
                     .opacity(claudeMissing ? 0.4 : 1)
                     .animation(.easeOut(duration: 0.25), value: claudeMissing)
-                    Text("When Read is on, Claude can see the data in that app. When Write is on, it can add, edit or send. No app allows deleting, and no data ever leaves this Mac.")
+                    Text("When Read is on, Claude can see the data in that app. When Write is on, it can add, edit or send. No app allows deleting, and no data leaves this Mac unless you turn on Remote Access below.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -215,6 +228,10 @@ struct ContentView: View {
                         .frame(maxWidth: 640)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 6)
+                }
+
+                CardSection(title: String(localized: "Remote Access")) {
+                    RemoteSection(model: model)
                 }
             }
             .padding(.horizontal, 28)
@@ -262,7 +279,7 @@ private struct CardSection<Content: View>: View {
 
 /// The card surface shared by every card: a solid rounded block lifted by a soft shadow (light)
 /// or a lighter tone and a faint edge (dark).
-private struct CardSurface: ViewModifier {
+struct CardSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
         content
@@ -295,7 +312,7 @@ private struct Card<Content: View>: View {
 }
 
 /// An app's own icon, so each card is recognisable at a glance.
-private struct AppIcon: View {
+struct AppIcon: View {
     let bundleIDs: [String]
     var size: CGFloat = 64
     var body: some View {
@@ -378,7 +395,7 @@ private struct WarningBadge: View {
 }
 
 /// A status line: a symbol carrying the colour, and text in the secondary label colour.
-private struct StatusLine: View {
+struct StatusLine: View {
     let symbol: String
     let tint: Color
     let text: String

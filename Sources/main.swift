@@ -79,6 +79,8 @@ func usage() -> Never {
       mac-bridge app                 open the MacBridge window (also: open MacBridge.app)
       mac-bridge serve               run the MCP server on stdin/stdout (what Claude starts;
                                      also the default when stdin is a pipe)
+      mac-bridge remote              run the remote MCP server (HTTP + tunnel) while Remote Access
+                                     is on; the MacBridge window starts it in the background
       mac-bridge tools               list the tools (respects MAC_BRIDGE_READONLY=1)
       mac-bridge call <tool> [json]  run one tool, e.g.  mac-bridge call calendar_list_calendars
       mac-bridge setup               ask macOS for permissions and show what is missing
@@ -89,6 +91,8 @@ func usage() -> Never {
 switch args.first {
 case nil, "serve":
     MCPServer.run()
+case "remote":
+    RemoteServer.run()
 case "tools":
     for t in Registry.visible {
         print("\(t.writes ? "[write]" : "[read] ") \(t.name)")

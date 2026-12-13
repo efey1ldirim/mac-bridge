@@ -8,7 +8,7 @@
 
 MacBridge, küçük bir Mac uygulamasıyla birlikte gelen yerel bir [MCP](https://modelcontextprotocol.io) sunucusudur. Uygulamayı açarsınız, Claude'u (Claude for Mac ve/veya Claude Code) bağlarsınız, istediğiniz uygulamaları bağlarsınız ve her biri için **Okuma** ve **Yazma** iznini ayrı ayrı seçersiniz.
 
-- **Yalnızca yerel.** MacBridge'in ağ kodu yoktur, hiçbir yere veri göndermez. Mac'ten dışarı çıkan tek şey, Claude'dan göndermesini ya da başlatmasını istediğiniz mesajlar, e-postalar ve aramalardır.
+- **Varsayılan olarak yerel.** MacBridge kurulduğu haliyle hiçbir ağı dinlemez, hiçbir yere veri göndermez. Mac'ten dışarı çıkan tek şey, Claude'dan göndermesini ya da başlatmasını istediğiniz mesajlar, e-postalar ve aramalardır. [Uzaktan erişim](#uzaktan-erişim-webde-telefonda-ve-claude-duette-claude) siz açana kadar kapalıdır; açtığınızda da yalnızca seçtiğiniz uygulamaları paylaşır.
 - **Silme yok.** Hiçbir uygulamada silme aracı yoktur.
 - **Siz açarsınız.** Siz bağlamadan hiçbir şey bağlı değildir; Claude yalnızca açtığınız uygulamaların araçlarını görür.
 - **Tek küçük uygulama.** Tek bir Swift ikili dosyası (yaklaşık 1 MB), bağımlılık yok, Apple Silicon ve Intel için. macOS 14 Sonoma veya üstü.
@@ -50,6 +50,44 @@ MacBridge'i ilk açtığınızda bir hoş geldin ekranı ne yaptığını anlat�
 Seçimler `~/Library/Application Support/MacBridge/access.json` dosyasında tutulur. Sunucu her çağrıda bu dosyaya uyar: kapalı bir uygulamanın araçları Claude'a listelenmez, çağrılırsa reddedilir. Bir şeyi değiştirdiğinizde MacBridge, Claude'a araç listesinin değiştiğini bildirir.
 
 **Yardım → MacBridge'e Hoş Geldiniz** hoş geldin ekranını yeniden açar.
+
+## Uzaktan erişim (webde, telefonda ve Claude Duet'te Claude)
+
+Claude for Mac ve Claude Code, MacBridge'i Mac'inizde kendileri başlatır. Webdeki Claude (claude.ai), telefondaki Claude ve Claude Duet ise bulutta çalışır; MacBridge'e ulaşmak için internette bir adrese ihtiyaç duyarlar. **Uzaktan Erişim**, Mac'inize bir tünel üzerinden ücretsiz böyle bir adres verir ve onu Claude'a *özel bağlayıcı* (custom connector) olarak eklemenizi sağlar. Arada MacBridge'e ait bir sunucu yoktur.
+
+### Açma
+
+1. **Uzaktan Erişim** kartında bir tünel seçin:
+   - **Tailscale Funnel (önerilen):** ücretsizdir ve adres hep aynı kalır. [Tailscale](https://tailscale.com/download/mac)'i kurun, açın ve giriş yapın (ücretsiz kişisel hesap yeterli).
+   - **Cloudflare (hesap gerekmez):** `brew install cloudflared` ile kurun. Hesap gerekmez ama tünel her başladığında (örneğin yeniden başlatmadan sonra) adres değişir ve bağlayıcıyı Claude'a yeniden eklersiniz.
+2. **Uzaktan erişimi aç**'a tıklayın. MacBridge arka planda küçük bir hizmet başlatır (pencere kapalıyken de çalışır, oturum açtığınızda yeniden başlar).
+3. Yalnızca Tailscale'de, ilk seferde: Tailscale bu Mac için Funnel'a izin vermenizi ister. **Tailscale'de Funnel'a izin ver…**'e tıklayın, tarayıcıda izin verin; MacBridge kendiliğinden devam eder.
+4. Durum **Açık** olunca, **Uzaktan paylaşılanlar** altında Claude'un uzaktan kullanabileceği uygulamaları işaretleyin. Burada işaretlemediğiniz hiçbir şey paylaşılmaz; paylaşılan da uygulamanın kendi Okuma ve Yazma izninden fazlasını alamaz.
+
+### Claude'a ekleme
+
+1. [claude.ai](https://claude.ai)'da: **Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle** (Settings → Connectors → Add custom connector).
+2. MacBridge'deki **Bağlayıcı adresi**ni yapıştırın (`/mcp` ile biter). Gelişmiş OAuth alanlarını boş bırakın.
+3. MacBridge'in giriş sayfası açılır. MacBridge'de görünen **Erişim kodu**nu yazın ve **Onayla**'ya tıklayın.
+
+Claude bir kez giriş yapar ve girişli kalır. Özel bağlayıcılar Claude hesabınıza bağlıdır; aynı bağlayıcı Claude mobil uygulamalarında ve Claude Duet'te de görünür.
+
+### Güvenlik
+
+- **Yalnızca Mac uyanıkken.** Claude, MacBridge'e yalnızca Mac'iniz açık, uyanık ve internete bağlıyken ulaşabilir. Mac uyursa araçlar o uyanana kadar çalışmaz. Uyanık tutmak için **Sistem Ayarları → Pil/Enerji**'yi değiştirin ya da Terminal'de `caffeinate -s` çalıştırın.
+- **Anahtar, erişim kodudur.** Bağlayıcı adresini *ve* erişim kodunu bilen herkes paylaşılan uygulamaları kullanabilir. Kodu kimseyle paylaşmayın. **Yeni Kod…** yeni bir kod üretir ve şu an bağlı tüm Claude'ların oturumunu kapatır; yeni kodla yeniden giriş yaparlar. 5 yanlış denemeden sonra giriş 15 dakika kilitlenir.
+- **Girişler yalnızca Claude'a döner.** Giriş sayfası sonucu yalnızca `claude.ai`, `claude.com` veya bu Mac'teki bir programa (`localhost`) gönderir; Claude'u taklit eden bir sayfa bunu toplayamaz. Başka adresler `remote.json` içindeki `allowedRedirectHosts`'a eklenebilir.
+- **Neler açılıyor.** Yalnızca **Uzaktan paylaşılanlar**'da işaretli uygulamaların MCP araçları; Mac'inizdeki başka hiçbir şey. Okuma ve Yazma her çağrıda yeniden denetlenir.
+- **Tünel neyi görür.** Trafiği tünel şirketi taşır. Tailscale Funnel'da bağlantı Mac'inize kadar şifrelidir; Cloudflare'in hızlı tünelinde şifreleme Cloudflare'de açılır ve Cloudflare trafiği görebilir.
+- **Kapatmak için** **Kapat**'a tıklayın. Hizmet durur, tünel kapanır ve adres artık çalışmaz.
+
+Ayarlar ve girişler `~/Library/Application Support/MacBridge/` içinde tutulur (`remote.json`, `remote-auth.json`, `remote-state.json`; yalnızca siz okuyabilirsiniz). Hizmet `~/Library/LaunchAgents/local.mac-bridge.remote.plist`, kaydı `~/Library/Logs/MacBridge/remote.log` dosyasıdır.
+
+**Kendi tüneliniz veya proxy'niz:** `remote.json` içinde `"tunnel": "custom"` ve `"publicURL": "https://sizin.adresiniz"` yazın ve o adresi `http://127.0.0.1:8787`'e (`port` ayarı) yönlendirin. MacBridge'in kendisi yalnızca bu Mac'te (`127.0.0.1`) dinler.
+
+### Nasıl çalışıyor
+
+`mac-bridge remote`, `127.0.0.1` üzerinde MCP'nin Streamable HTTP'sini konuşan (`POST /mcp`, JSON yanıtlar) küçük bir HTTP sunucusudur ve kendi OAuth 2.1 yetkilendirme sunucusudur: keşif (RFC 9728 ve RFC 8414), dinamik istemci kaydı (RFC 7591), PKCE'li (S256) yetkilendirme kodu ve yenilenen refresh token'lar. Erişim token'ları 1 saat, refresh token'lar 90 gün geçerlidir; yalnızca SHA-256 özetleri saklanır. Tünel, internetteki HTTPS adresini bu porta yönlendirir.
 
 ## İzinler
 
@@ -181,7 +219,7 @@ open build/MacBridge.app
 
 ## Kaldırma
 
-1. Claude Code'da: `claude mcp remove --scope user mac-bridge`. Claude for Mac'te: `~/Library/Application Support/Claude/claude_desktop_config.json` içinden `mac-bridge`'i silin.
+1. Claude Code'da: `claude mcp remove --scope user mac-bridge`. Claude for Mac'te: `~/Library/Application Support/Claude/claude_desktop_config.json` içinden `mac-bridge`'i silin. Uzaktan Erişim'i kullandıysanız önce **Kapat**'a tıklayın (ya da `launchctl bootout gui/$(id -u)/local.mac-bridge.remote` çalıştırıp `~/Library/LaunchAgents/local.mac-bridge.remote.plist` dosyasını silin) ve bağlayıcıyı Claude'dan kaldırın.
 2. `/Applications/MacBridge.app` ve `~/Library/Application Support/MacBridge` klasörünü silin.
 3. İsterseniz MacBridge'i Sistem Ayarları → Gizlilik ve Güvenlik'ten de kaldırın.
 
@@ -195,6 +233,13 @@ Sources/AccessConfig.swift    uygulama başına okuma/yazma ayarları (access.js
 Sources/Permissions.swift     macOS izinlerini denetleme ve isteme
 Sources/ClaudeClients.swift   Claude for Mac ve Claude Code'a ekleme
 Sources/MCP.swift             MCP (stdio üzerinden JSON-RPC), araç kaydı, erişim ve salt okunur mod denetimi
+Sources/RemoteConfig.swift    Uzaktan Erişim ayarları (remote.json) ve arka plan hizmetinin durumu
+Sources/RemoteUI.swift        penceredeki Uzaktan Erişim kartı
+Sources/RemoteAgent.swift     arka plan hizmetini (LaunchAgent) kurma ve kaldırma
+Sources/RemoteServer.swift    mac-bridge remote: HTTP üzerinden MCP (POST /mcp) ve adresleri
+Sources/HTTPServer.swift      127.0.0.1'de küçük bir HTTP/1.1 sunucusu (Network framework)
+Sources/OAuth.swift           OAuth 2.1 sunucusu: keşif, kayıt, erişim kodlu giriş sayfası, token'lar
+Sources/Tunnel.swift          Tailscale Funnel'ı veya Cloudflare hızlı tünelini başlatma
 Sources/CalendarTools.swift   Takvim (EventKit)
 Sources/RemindersTools.swift  Anımsatıcılar (EventKit)
 Sources/NotesTools.swift      Notlar (JXA)
