@@ -57,13 +57,21 @@ Claude for Mac and Claude Code start MacBridge on your Mac. Claude on the web (c
 
 ### Turn it on
 
-1. Pick a tunnel in the **Remote Access** card:
-   - **Tailscale Funnel (recommended):** free, and the address stays the same. Install [Tailscale](https://tailscale.com/download/mac), open it and sign in (a free personal account is enough).
-   - **Cloudflare (no account):** install it with `brew install cloudflared`. No account is needed, but the address changes every time the tunnel starts (for example after a restart), and you then add the connector in Claude again.
-2. Click **Turn On Remote Access**. MacBridge starts a small background service (it keeps running when the window is closed and starts again when you log in).
-3. Tailscale only, the first time: Tailscale asks you to allow Funnel for this Mac. Click **Allow Funnel in Tailscale…**, allow it in the browser, and MacBridge continues by itself.
-4. When the status says **On**, tick the apps Claude may use remotely under **Shared remotely**. Nothing is shared until you tick it here, and never more than the app's own Read and Write allow.
+Click **Set Up…** in the **Remote Access** card. A short guide walks you through it, one page at a time:
 
+1. **Use MacBridge from Anywhere:** what remote access does, and what it doesn't.
+2. **Choose a Tunnel:**
+   - **Tailscale Funnel (recommended):** free, and the address stays the same. Install [Tailscale](https://tailscale.com/download/mac), open it and sign in (a free personal account is enough).
+   - **Cloudflare:** install it with `brew install cloudflared`. No account is needed, but the address changes every time the tunnel starts (for example after a restart), and you then add the connector in Claude again.
+
+   The page notices by itself when the tunnel is installed.
+3. **Choose What to Share:** tick the apps Claude may use remotely. Nothing is shared until you tick it, and never more than the app's own Read and Write allow.
+4. **Turning On:** MacBridge starts a small background service (it keeps running when the window is closed and starts again when you log in) and the tunnel. The first time with Tailscale, it asks you to allow Funnel for this Mac: click **Open Tailscale…**, allow it in the browser, and the guide continues by itself.
+5. **Add MacBridge to Claude:** the steps below, with the connector address and the access code ready to copy.
+
+Afterwards the card shows the status, the connector address, the access code (hidden until you click the eye) and the shared apps (**Edit…** changes them). The switch turns remote access off and on; the **⋯** menu opens the guide again or makes a new access code.
+
+### Add it to Claude
 ### Add it to Claude
 
 1. On [claude.ai](https://claude.ai): **Settings → Connectors → Add custom connector**.
@@ -75,11 +83,11 @@ Claude signs in once and stays signed in. Custom connectors belong to your Claud
 ### Security
 
 - **Only while the Mac is awake.** Claude can reach MacBridge only while your Mac is on, awake and online. If it sleeps, the tools fail until it wakes. To keep it awake, change **System Settings → Battery/Energy** or run `caffeinate -s` in Terminal.
-- **The access code is the key.** Anyone who has the connector address *and* the access code can use the shared apps. Keep the code private. **New Code…** makes a new one and signs out every Claude that is connected now; they sign in again with the new code. Wrong codes are locked out after 5 tries for 15 minutes.
+- **The access code is the key.** Anyone who has the connector address *and* the access code can use the shared apps. Keep the code private. **New Access Code…** (in the **⋯** menu) makes a new one and signs out every Claude that is connected now; they sign in again with the new code. Wrong codes are locked out after 5 tries for 15 minutes.
 - **Sign-ins only go back to Claude.** The sign-in page sends its result only to `claude.ai`, `claude.com` or a program on this Mac (`localhost`), so a page made to look like Claude cannot collect it. Other addresses can be added to `allowedRedirectHosts` in `remote.json`.
-- **What is exposed.** Only the MCP tools of the apps ticked under **Shared remotely**, nothing else on your Mac. Read and Write are checked again on every call.
+- **What is exposed.** Only the MCP tools of the apps ticked as shared apps, nothing else on your Mac. Read and Write are checked again on every call.
 - **What the tunnel sees.** The tunnel company carries the traffic. With Tailscale Funnel the connection is encrypted up to your Mac; with Cloudflare's quick tunnel, Cloudflare ends the encryption and could see the traffic.
-- **Turn it off** with **Turn Off**. The service stops, the tunnel closes and the address no longer works.
+- **Turn it off** with the switch in the card. The service stops, the tunnel closes and the address no longer works.
 
 Settings and sign-ins are kept in `~/Library/Application Support/MacBridge/` (`remote.json`, `remote-auth.json`, `remote-state.json`, readable only by you). The service is `~/Library/LaunchAgents/local.mac-bridge.remote.plist`, and its log is `~/Library/Logs/MacBridge/remote.log`.
 
@@ -219,7 +227,7 @@ open build/MacBridge.app
 
 ## Uninstall
 
-1. In Claude Code: `claude mcp remove --scope user mac-bridge`. In Claude for Mac: remove `mac-bridge` from `~/Library/Application Support/Claude/claude_desktop_config.json`. If you used Remote Access, click **Turn Off** first (or run `launchctl bootout gui/$(id -u)/local.mac-bridge.remote` and delete `~/Library/LaunchAgents/local.mac-bridge.remote.plist`), and remove the connector in Claude.
+1. In Claude Code: `claude mcp remove --scope user mac-bridge`. In Claude for Mac: remove `mac-bridge` from `~/Library/Application Support/Claude/claude_desktop_config.json`. If you used Remote Access, turn it off with the switch first (or run `launchctl bootout gui/$(id -u)/local.mac-bridge.remote` and delete `~/Library/LaunchAgents/local.mac-bridge.remote.plist`), and remove the connector in Claude.
 2. Delete `/Applications/MacBridge.app` and `~/Library/Application Support/MacBridge`.
 3. Optionally remove MacBridge from System Settings → Privacy & Security.
 
@@ -235,6 +243,7 @@ Sources/ClaudeClients.swift   adding MacBridge to Claude for Mac and Claude Code
 Sources/MCP.swift             MCP (JSON-RPC over stdio), tool registry, access and read-only checks
 Sources/RemoteConfig.swift    Remote Access settings (remote.json) and the background service's status
 Sources/RemoteUI.swift        the Remote Access card in the window
+Sources/RemoteSetup.swift     the remote access setup guide (one page per step)
 Sources/RemoteAgent.swift     installing and removing the background service (LaunchAgent)
 Sources/RemoteServer.swift    mac-bridge remote: MCP over HTTP (POST /mcp) and its routes
 Sources/HTTPServer.swift      a small HTTP/1.1 server on 127.0.0.1 (Network framework)
