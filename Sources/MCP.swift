@@ -38,18 +38,23 @@ enum Registry {
 
     /// Tools Claude may see: the apps connected in the MacBridge window, read and/or write as allowed there,
     /// and never write tools in read-only mode.
-    static var visible: [Tool] {
+    static var visible: [Tool] { visible(remote: false) }
+
+    /// Remote Claude (over the tunnel) sees only the tools allowed both normally and under Remote Access.
+    static func visible(remote: Bool) -> [Tool] {
         let config = AccessConfig.current()
-        return all.filter { allowed($0, config) }
+        let remoteConfig = remote ? RemoteConfig.current() : nil
+        return all.filter { allowed($0, config, remote: remoteConfig) }
     }
 
-    static func allowed(_ tool: Tool, _ config: AccessConfig) -> Bool {
+    static func allowed(_ tool: Tool, _ config: AccessConfig, remote: RemoteConfig? = nil) -> Bool {
         if tool.writes && readOnly { return false }
         guard let app = BridgeApp.of(tool: tool.name) else { return false }
+        if let remote, !remote.allows(app, write: tool.writes) { return false }
         return config.allows(app, write: tool.writes)
     }
 
-    static func call(_ name: String, _ args: JSON) throws -> Any {
+    static func call(_ name: String, _ args: JSON, remote: Bool = false) throws -> Any {
         guard let tool = all.first(where: { $0.name == name }) else {
             throw BridgeError("Unknown tool \"\(name)\".")
         }
@@ -60,11 +65,15 @@ enum Registry {
             let what = tool.writes ? "writing to" : "reading from"
             throw BridgeError("\"\(name)\" is turned off: \(what) \(app.name) is not allowed. Turn it on in the MacBridge app (open MacBridge.app → \(app.name) → \(tool.writes ? String(localized: "Write") : String(localized: "Read"))).")
         }
+        if remote, let app = BridgeApp.of(tool: name), !RemoteConfig.current().allows(app, write: tool.writes) {
+            let what = tool.writes ? "writing to" : "reading from"
+            throw BridgeError("\"\(name)\" is turned off for remote access: \(what) \(app.name) isn't shared. The Mac's owner can turn it on in the MacBridge app, under Remote Access.")
+        }
         return try tool.handler(args)
     }
 }
 
-/// MCP over stdio: one JSON-RPC message per line.
+/// MCP over stdio: one JSON-RPC message per line. `handle` also answers remote requests (RemoteServer).
 enum MCPServer {
     static let serverVersion = "1.0.0"
     static let supportedProtocols = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -85,7 +94,7 @@ enum MCPServer {
                 continue
             }
             if let batch = obj as? [JSON] {
-                let replies = batch.compactMap(handle)
+                let replies = batch.compactMap { handle($0) }
                 if !replies.isEmpty { send(replies) }
             } else if let msg = obj as? JSON, let reply = handle(msg) {
                 send(reply)
@@ -118,9 +127,10 @@ enum MCPServer {
     }
     nonisolated(unsafe) private static var accessTimer: DispatchSourceTimer?
 
-    static func handle(_ msg: JSON) -> JSON? {
+    /// Answers one JSON-RPC message; nil for notifications. `remote`: the request came over the tunnel.
+    static func handle(_ msg: JSON, remote: Bool = false) -> JSON? {
         let method = msg["method"] as? String ?? ""
-        if method == "notifications/initialized" { initialized = true }
+        if method == "notifications/initialized" && !remote { initialized = true }
         guard let id = msg["id"], !(id is NSNull) else { return nil } // notification: no reply
         let params = msg["params"] as? JSON ?? [:]
         func result(_ r: Any) -> JSON { ["jsonrpc": "2.0", "id": id, "result": r] }
@@ -132,14 +142,19 @@ enum MCPServer {
             let version = supportedProtocols.contains(asked) ? asked : supportedProtocols[0]
             return result([
                 "protocolVersion": version,
-                "capabilities": ["tools": ["listChanged": true]],
+                // Over HTTP there is no stream to announce changes on; the client lists the tools again when it needs them.
+                "capabilities": ["tools": ["listChanged": !remote]],
                 "serverInfo": ["name": "mac-bridge", "version": serverVersion],
-                "instructions": "Local access to Apple Notes, Reminders, Calendar, Journal, Contacts, Messages, Mail, Phone (call history) and Shortcuts on this Mac. Dates are local time (\(TimeZone.current.identifier)) in ISO 8601. Nothing leaves the Mac." + (Registry.readOnly ? " Read-only mode: no tool changes data." : " There is no delete tool.") + " Which apps are connected, and whether reading and writing are allowed in each, is set by the person in the MacBridge app.",
+                "instructions": (remote
+                    ? "Remote access to Apple Notes, Reminders, Calendar, Journal, Contacts, Messages, Mail, Phone (call history) and Shortcuts on the person's Mac, through MacBridge. The Mac must be awake. Dates are the Mac's local time (\(TimeZone.current.identifier)) in ISO 8601."
+                    : "Local access to Apple Notes, Reminders, Calendar, Journal, Contacts, Messages, Mail, Phone (call history) and Shortcuts on this Mac. Dates are local time (\(TimeZone.current.identifier)) in ISO 8601. Nothing leaves the Mac.")
+                    + (Registry.readOnly ? " Read-only mode: no tool changes data." : " There is no delete tool.")
+                    + " Which apps are connected, and whether reading and writing are allowed in each, is set by the person in the MacBridge app.",
             ])
         case "ping":
             return result([:] as JSON)
         case "tools/list":
-            return result(["tools": Registry.visible.map { t -> JSON in
+            return result(["tools": Registry.visible(remote: remote).map { t -> JSON in
                 var j: JSON = ["name": t.name, "description": t.description, "inputSchema": t.schema]
                 j["annotations"] = ["readOnlyHint": !t.writes, "destructiveHint": false, "openWorldHint": false]
                 return j
@@ -148,7 +163,7 @@ enum MCPServer {
             guard let name = params["name"] as? String else { return error(-32602, "Missing tool name") }
             let args = params["arguments"] as? JSON ?? [:]
             do {
-                let value = try Registry.call(name, args)
+                let value = try Registry.call(name, args, remote: remote)
                 return result(["content": [["type": "text", "text": jsonText(value)]], "isError": false])
             } catch {
                 let text = (error as? BridgeError)?.message ?? "\(error)"

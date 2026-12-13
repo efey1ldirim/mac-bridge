@@ -8,7 +8,7 @@
 
 MacBridge is a local [MCP](https://modelcontextprotocol.io) server with a small Mac app around it. You open the app, connect Claude (Claude for Mac and/or Claude Code), connect the apps you want, and choose **Read** and **Write** separately for each one.
 
-- **Local only.** MacBridge has no network code and sends nothing anywhere. The only things that leave your Mac are the messages, emails and calls you ask Claude to send or start.
+- **Local by default.** Out of the box MacBridge listens on no network and sends nothing anywhere. The only things that leave your Mac are the messages, emails and calls you ask Claude to send or start. [Remote access](#remote-access-claude-on-the-web-phone-and-claude-duet) is off until you turn it on, and then shares only the apps you pick.
 - **Nothing to delete.** There is no delete tool in any app.
 - **Opt-in.** Nothing is connected until you connect it; Claude sees only the tools of the apps you turned on.
 - **One small app.** A single Swift binary (about 1 MB), no dependencies, for Apple silicon and Intel. macOS 14 Sonoma or later.
@@ -50,6 +50,52 @@ The first time you open MacBridge, a welcome screen explains what it does. Then:
 Your choices are stored in `~/Library/Application Support/MacBridge/access.json`. The server follows this file on every call: tools of an app that is off are not listed to Claude, and are refused if called. When you change something, MacBridge tells Claude that its tool list changed.
 
 **Help → Welcome to MacBridge** shows the welcome screen again.
+
+## Remote access (Claude on the web, phone and Claude Duet)
+
+Claude for Mac and Claude Code start MacBridge on your Mac. Claude on the web (claude.ai), on your phone and in Claude Duet run in the cloud, so they need an address on the internet to reach it. **Remote Access** gives your Mac such an address, for free, through a tunnel, and adds it to Claude as a *custom connector*. Nothing goes through a MacBridge server: there is none.
+
+### Turn it on
+
+Click **Set Up…** in the **Remote Access** card. A short guide walks you through it, one page at a time:
+
+1. **Use MacBridge from Anywhere:** what remote access does, and what it doesn't.
+2. **Choose a Tunnel:**
+   - **Tailscale Funnel (recommended):** free, and the address stays the same. Install [Tailscale](https://tailscale.com/download/mac), open it and sign in (a free personal account is enough).
+   - **Cloudflare:** install it with `brew install cloudflared`. No account is needed, but the address changes every time the tunnel starts (for example after a restart), and you then add the connector in Claude again.
+
+   The page notices by itself when the tunnel is installed.
+3. **Choose What to Share:** tick the apps Claude may use remotely. Nothing is shared until you tick it, and never more than the app's own Read and Write allow.
+4. **Turning On:** MacBridge starts a small background service (it keeps running when the window is closed and starts again when you log in) and the tunnel. The first time with Tailscale, it asks you to allow Funnel for this Mac: click **Open Tailscale…**, allow it in the browser, and the guide continues by itself.
+5. **Add MacBridge to Claude:** the steps below, with the connector address and the access code ready to copy.
+
+Afterwards the card shows the status, the connector address, the access code (hidden until you click the eye) and the shared apps (**Edit…** changes them). The switch turns remote access off and on; the **⋯** menu opens the guide again or makes a new access code.
+
+### Add it to Claude
+### Add it to Claude
+
+1. On [claude.ai](https://claude.ai): **Settings → Connectors → Add custom connector**.
+2. Paste the **Connector address** from MacBridge (it ends in `/mcp`). Leave the advanced OAuth fields empty.
+3. A MacBridge sign-in page opens. Type the **Access code** shown in MacBridge and click **Approve**.
+
+Claude signs in once and stays signed in. Custom connectors belong to your Claude account, so the same connector is also offered in the Claude mobile apps and in Claude Duet.
+
+### Security
+
+- **Only while the Mac is awake.** Claude can reach MacBridge only while your Mac is on, awake and online. If it sleeps, the tools fail until it wakes. To keep it awake, change **System Settings → Battery/Energy** or run `caffeinate -s` in Terminal.
+- **The access code is the key.** Anyone who has the connector address *and* the access code can use the shared apps. Keep the code private. **New Access Code…** (in the **⋯** menu) makes a new one and signs out every Claude that is connected now; they sign in again with the new code. Wrong codes are locked out after 5 tries for 15 minutes.
+- **Sign-ins only go back to Claude.** The sign-in page sends its result only to `claude.ai`, `claude.com` or a program on this Mac (`localhost`), so a page made to look like Claude cannot collect it. Other addresses can be added to `allowedRedirectHosts` in `remote.json`.
+- **What is exposed.** Only the MCP tools of the apps ticked as shared apps, nothing else on your Mac. Read and Write are checked again on every call.
+- **What the tunnel sees.** The tunnel company carries the traffic. With Tailscale Funnel the connection is encrypted up to your Mac; with Cloudflare's quick tunnel, Cloudflare ends the encryption and could see the traffic.
+- **Turn it off** with the switch in the card. The service stops, the tunnel closes and the address no longer works.
+
+Settings and sign-ins are kept in `~/Library/Application Support/MacBridge/` (`remote.json`, `remote-auth.json`, `remote-state.json`, readable only by you). The service is `~/Library/LaunchAgents/local.mac-bridge.remote.plist`, and its log is `~/Library/Logs/MacBridge/remote.log`.
+
+**Your own tunnel or proxy:** set `"tunnel": "custom"` and `"publicURL": "https://your.address"` in `remote.json`, and forward that address to `http://127.0.0.1:8787` (the `port` setting). MacBridge itself listens only on this Mac (`127.0.0.1`).
+
+### How it works
+
+`mac-bridge remote` is a small HTTP server on `127.0.0.1` that speaks MCP's Streamable HTTP (`POST /mcp`, JSON replies) and is its own OAuth 2.1 authorization server: discovery (RFC 9728 and RFC 8414), dynamic client registration (RFC 7591), authorization code with PKCE (S256) and rotating refresh tokens. Access tokens last 1 hour, refresh tokens 90 days; only their SHA-256 hashes are stored. The tunnel forwards the public HTTPS address to that port.
 
 ## Permissions
 
@@ -181,7 +227,7 @@ open build/MacBridge.app
 
 ## Uninstall
 
-1. In Claude Code: `claude mcp remove --scope user mac-bridge`. In Claude for Mac: remove `mac-bridge` from `~/Library/Application Support/Claude/claude_desktop_config.json`.
+1. In Claude Code: `claude mcp remove --scope user mac-bridge`. In Claude for Mac: remove `mac-bridge` from `~/Library/Application Support/Claude/claude_desktop_config.json`. If you used Remote Access, turn it off with the switch first (or run `launchctl bootout gui/$(id -u)/local.mac-bridge.remote` and delete `~/Library/LaunchAgents/local.mac-bridge.remote.plist`), and remove the connector in Claude.
 2. Delete `/Applications/MacBridge.app` and `~/Library/Application Support/MacBridge`.
 3. Optionally remove MacBridge from System Settings → Privacy & Security.
 
@@ -195,6 +241,14 @@ Sources/AccessConfig.swift    per-app read/write settings (access.json)
 Sources/Permissions.swift     checking and requesting macOS permissions
 Sources/ClaudeClients.swift   adding MacBridge to Claude for Mac and Claude Code
 Sources/MCP.swift             MCP (JSON-RPC over stdio), tool registry, access and read-only checks
+Sources/RemoteConfig.swift    Remote Access settings (remote.json) and the background service's status
+Sources/RemoteUI.swift        the Remote Access card in the window
+Sources/RemoteSetup.swift     the remote access setup guide (one page per step)
+Sources/RemoteAgent.swift     installing and removing the background service (LaunchAgent)
+Sources/RemoteServer.swift    mac-bridge remote: MCP over HTTP (POST /mcp) and its routes
+Sources/HTTPServer.swift      a small HTTP/1.1 server on 127.0.0.1 (Network framework)
+Sources/OAuth.swift           the OAuth 2.1 server: discovery, registration, sign-in page with the access code, tokens
+Sources/Tunnel.swift          starting Tailscale Funnel or a Cloudflare quick tunnel
 Sources/CalendarTools.swift   Calendar (EventKit)
 Sources/RemindersTools.swift  Reminders (EventKit)
 Sources/NotesTools.swift      Notes (JXA)
